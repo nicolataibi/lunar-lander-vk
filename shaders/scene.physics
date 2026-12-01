@@ -1,0 +1,18 @@
+#version 460
+layout(local_size_x=1) in;
+layout(std430,binding=0) buffer State { vec4 ship; vec4 info; float h[129]; float vx,vy; int level,score; float rotation,thrust; int ticks,reset; } g;
+float ground(float x){float t=clamp(x/10.,0.,127.999);int i=int(t);return mix(g.h[i],g.h[i+1],fract(t));}
+vec2 rot(vec2 p){float a=g.ship.z;return g.ship.xy+vec2(cos(a)*p.x+sin(a)*p.y,-sin(a)*p.x+cos(a)*p.y);}
+void main(){
+ if(g.reset!=0){bool landed=g.info.x==1.;g.level=landed?g.level+1:1;g.score=landed?g.score:0;g.ship=vec4(160,650,0,0);g.info=vec4(0,100,0,0);g.vx=12;g.vy=-8;for(int i=0;i<129;i++){float x=float(i);g.h[i]=85+35*sin(x*.19+float(g.level))+23*sin(x*.43)+12*sin(x*1.3+float(g.level));if(i>=36&&i<=44)g.h[i]=85;if(i>=80&&i<=85)g.h[i]=105;if(i>=110&&i<=114)g.h[i]=75;}g.reset=0;}
+ const float dt=1./120.;
+ for(int t=0;t<min(g.ticks,12)&&g.info.x==0.;t++){
+ g.ship.z=mod(g.ship.z+g.rotation*1.8*dt+3.14159265,6.2831853)-3.14159265;
+ g.ship.w=clamp(g.thrust,0.,min(1.,g.info.y/(9.*dt)));g.info.y=max(0.,g.info.y-g.ship.w*9.*dt);
+ g.vx+=sin(g.ship.z)*g.ship.w*48.*dt;g.vy+=(cos(g.ship.z)*g.ship.w*48.-16.2)*dt;g.ship.xy+=vec2(g.vx,g.vy)*dt;
+ if(g.ship.x<16||g.ship.x>1264||g.ship.y>850){g.info.x=2;g.ship.w=0;break;}
+ const vec2 pts[8]=vec2[8](vec2(-16,-15),vec2(16,-15),vec2(-8,-15),vec2(8,-15),vec2(-10,8),vec2(10,8),vec2(-5,15),vec2(5,15));bool hit=false;for(int i=0;i<8;i++){vec2 p=rot(pts[i]);hit=hit||p.y<=ground(p.x);}
+ if(hit){float x=g.ship.x;int m=x>=376&&x<=424?1:x>=816&&x<=834?2:x>=1116&&x<=1124?5:0;if(m>0&&abs(g.ship.z)<.15&&abs(g.vx)<8&&g.vy>=-12&&g.vy<=0){g.info.x=1;g.score+=100*m+int(g.info.y);g.ship.y=ground(x)+15;g.ship.z=0;g.vx=0;g.vy=0;}else g.info.x=2;g.ship.w=0;}
+ }
+ g.info.z=g.ship.y-ground(g.ship.x)-15;
+}
